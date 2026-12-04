@@ -101,6 +101,7 @@ import { Input } from "@/components/ui/input";
 
 import { cn } from "@/lib/utils";
 import { toThumbUrl } from "@/lib/product-image";
+import { startVisiblePolling } from "@/lib/visible-polling";
 
 
 
@@ -186,20 +187,20 @@ function EditChannelPage() {
   }, [manualPost?.id]);
 
   const refreshFlowSummary = useCallback(() => {
-    void getFlowSummaryFn({ data: { channelId: id } })
+    return Promise.all([getFlowSummaryFn({ data: { channelId: id } })
       .then(setFlowSummary)
       .catch(() => {
         /* mantém último snapshot */
-      });
-    void listAutomationGroupsFn({ data: { channelId: id } })
+      }),
+    listAutomationGroupsFn({ data: { channelId: id } })
       .then(setFlowGroups)
       .catch(() => {
         /* mantém último snapshot */
-      });
+      })]);
   }, [getFlowSummaryFn, listAutomationGroupsFn, id]);
 
   const refreshProductCounts = useCallback(() => {
-    void getProductCountsFn({ data: { channelId: id } })
+    return getProductCountsFn({ data: { channelId: id } })
       .then(setProductCounts)
       .catch(() => {
         /* mantém último snapshot */
@@ -210,15 +211,7 @@ function EditChannelPage() {
     refreshProductCounts();
   }, [refreshProductCounts, tab]);
 
-  useEffect(() => {
-    const onFocus = () => refreshProductCounts();
-    window.addEventListener("focus", onFocus);
-    const t = window.setInterval(refreshProductCounts, 30_000);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      window.clearInterval(t);
-    };
-  }, [refreshProductCounts]);
+  useEffect(() => startVisiblePolling(refreshProductCounts, 30_000), [refreshProductCounts]);
 
   useEffect(() => {
     console.info("Editando canal:", id);
@@ -245,11 +238,11 @@ function EditChannelPage() {
         /* rascunho inexistente — mantém formulário utilizável */
       });
     refreshFlowSummary();
-    // Refresh periódico leve — captura validações do worker e novas importações.
-    const t = setInterval(refreshFlowSummary, 30_000);
+    // Apenas a tela visível consulta resumos; o worker de envio não é afetado.
+    const stopPolling = startVisiblePolling(refreshFlowSummary, 30_000);
     return () => {
       cancelled = true;
-      clearInterval(t);
+      stopPolling();
     };
   }, [id, getChannelFn, getManualPostFn, refreshFlowSummary]);
 

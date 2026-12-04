@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- UI interval refreshes use `startVisiblePolling` to skip hidden-page reads and coalesce overlapping events; server-side WhatsApp delivery schedules remain independent and unchanged.
